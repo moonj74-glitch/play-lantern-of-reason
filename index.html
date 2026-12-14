@@ -35,6 +35,8 @@ body.inworld #hud { display: flex; }
 .hr { display: flex; gap: 6px; pointer-events: auto; }
 .hbtn { background: rgba(20,16,13,.82); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 14px; color: var(--ink); min-height: 44px; }
 .hbtn:hover { border-color: var(--gold2); }
+/* v0.8.9: shown only when it has keyboard focus; screen readers always reach it */
+#hereBtn:not(:focus) { position: absolute; width: 1px; height: 1px; min-height: 0; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* crowd meter */
 #meter { position: fixed; top: calc(62px + var(--st)); left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 24px)); background: rgba(20,16,13,.88); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px 8px; z-index: 7; display: none; }
@@ -270,8 +272,8 @@ body:not(.reduced) .tlantern { animation: sway 4s ease-in-out infinite; transfor
 .llab small { display: block; font-family: var(--sans); font-size: calc(var(--fs) * .64); color: #5f4c38; }
 .llimits { font-family: var(--serif); font-style: italic; font-size: calc(var(--fs) * .8) !important; color: var(--ink2); margin: 0 0 6px; }
 .ltoks { display: flex; flex-wrap: wrap; gap: 3px; flex: 1; }
-.tok { width: 22px; height: 22px; padding: 0; border-radius: 4px; border: 1px solid rgba(40,30,20,.35); background: #8d7d63; position: relative; will-change: transform; }
-.tok.named::after { content: ''; position: absolute; left: 7px; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: #fff3c4; }
+.tok { width: 24px; height: 24px; padding: 0; border-radius: 4px; border: 1px solid rgba(40,30,20,.35); background: #8d7d63; position: relative; will-change: transform; }
+.tok.named::after { content: ''; position: absolute; left: 8px; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: #fff3c4; }
 .tok.sel { outline: 2px solid #b4262a; outline-offset: 1px; }
 .tok.near, .tok.w-harbor, .tok.after { background: #4f6f86; }
 .tok.far, .tok.w-fountain { background: #b08a3a; }
@@ -287,7 +289,7 @@ body:not(.reduced) .tlantern { animation: sway 4s ease-in-out infinite; transfor
 .lmargin { font-family: var(--serif); font-style: italic; color: #f3dfa8; font-size: 14px !important; }
 .happened.again li { color: var(--ink2); }
 .tok:focus-visible { outline: 2px solid #b4262a; outline-offset: 1px; }
-@media (max-width: 380px) { .llab { width: 84px; } .tok { width: 20px; height: 20px; } .tok.named::after { left: 6px; top: 6px; } }
+@media (max-width: 380px) { .llab { width: 84px; } }
 
 #purse { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: rgba(224,180,90,.16); color: var(--gold); font-size: 11px; }
 .premises .gap { border-top: 1px dashed rgba(90,70,40,.4); padding-top: 6px; }
@@ -633,7 +635,7 @@ body.reduced .thbub.on, body.reduced .shakeit { animation: none; }
 
   <div id="hud">
     <div class="hl"><div id="place">Lowmarket</div><div class="trust" title="How far people here trust you"><span aria-hidden="true">Trust</span><span id="trustLamps" role="img" aria-label="Trust"></span><span id="purse" hidden></span></div><div class="tags"><span id="rtag" hidden></span><span id="hintTag" hidden></span></div></div>
-    <div class="hr"><button id="mapBtn" class="hbtn" hidden>Map</button><button id="journalBtn" class="hbtn">Journal</button><button id="menuBtn" class="hbtn" aria-label="Settings">&#9776;</button></div>
+    <div class="hr"><button id="hereBtn" class="hbtn">Who and what is here</button><button id="mapBtn" class="hbtn" hidden>Map</button><button id="journalBtn" class="hbtn">Journal</button><button id="menuBtn" class="hbtn" aria-label="Settings">&#9776;</button></div>
   </div>
   <div id="meter"><div class="ml"><span id="meterLabel">The square with you</span><b id="meterVal">0</b><span id="meterDelta"></span></div><div class="mbar"><div id="meterFill"></div><i class="mid"></i></div><div id="meterReact"></div></div>
   <div id="prompt"></div>
@@ -7125,6 +7127,7 @@ function updateHud() {
   lamps.innerHTML = h; lamps.setAttribute('aria-label', 'Trust: ' + S.trust + ' of 10');
   const rt = $('#rtag'); if (rt) { rt.hidden = !S.replay; rt.textContent = S.replay ? 'Replay \u00b7 Mission ' + S.replay : ''; }
   const ht = $('#hintTag'); if (ht) { ht.hidden = !hintMark || S.hearing; ht.textContent = hintMark ? 'Oren pointed: ' + hintMark.name : ''; }
+  { const hb = $('#hereBtn'); if (hb) hb.hidden = !!S.hearing; }
   { const tr = document.querySelector('#hud .trust'); if (tr) tr.hidden = !!S.academy; const mb = $('#mapBtn'); if (mb) mb.hidden = !S.academy; $('#journalBtn').textContent = S.academy ? 'Album' : 'Journal'; }
   const ph = dayPhase();
   $('#place').textContent = S.hearing ? (MIS() >= 2 ? MOD().court.label : 'The hearing, at dusk') : MAPS[S.map].name + (daylit() ? ' \u00b7 ' + PHASES[ph] : '');
@@ -7790,7 +7793,7 @@ function arriveAt(e) {
 }
 
 function update(dt) {
-  if (busy()) { moving = false; return; }
+  if (busy()) { moving = false; wasMoving = false; return; }
   let [dx, dy] = inputDir();
   if (dx || dy) { path = null; pathTarget = null; }
   else if (path) {
@@ -7799,7 +7802,8 @@ function update(dt) {
     else { dx = vx / d; dy = vy / d; }
   }
   moving = !!(dx || dy);
-  if (!moving) return;
+  if (!moving) { if (wasMoving) sayNear(); wasMoving = false; return; }
+  wasMoving = true;
   const len = Math.hypot(dx, dy) || 1; const sp = 125 * dt;
   const mx = dx / len * sp, my = dy / len * sp;
   if (Math.abs(dx) > Math.abs(dy)) S.dir = dx > 0 ? 'r' : 'l'; else S.dir = dy > 0 ? 'd' : 'u';
@@ -7850,6 +7854,39 @@ function nearestTarget() {
     const d = Math.hypot(oren.x - S.x, oren.y - S.y); if (d < 40) best = { id: 'oren', name: 'Oren', oren: true };
   }
   return best;
+}
+function targetLabel(tg) { return (tg.kind === 'npc' || tg.oren ? 'Talk: ' : tg.enter ? 'Enter: ' : 'Look: ') + tg.name; }
+/* v0.8.9: when the player stops walking, screen readers hear what is in reach (the words of the on-screen prompt), once per thing */
+let wasMoving = false, nearSaid = null;
+function sayNear() { const tg = nearestTarget(); const id = tg ? tg.id : null; if (id && id !== nearSaid) announce(targetLabel(tg) + '.'); nearSaid = id; }
+/* v0.8.9: who and what can be reached on this map, nearest first, for screen-reader and keyboard players. It lists only what
+   the map already shows: nothing the lantern hasn't found. Choosing one walks there, as tapping it on the map does. */
+function hereList() {
+  if (!S || S.hearing) return [];
+  const out = [];
+  for (const e of allEnts()) {
+    if (e.map !== S.map || e.nointer || !e.name || !e.act || !entExists(e)) continue;
+    if (e.hidden && revealed(e) < 0.5) continue;
+    const [ex, ey] = entPos(e); out.push([Math.hypot(ex * T + 16 - S.x, ey * T + 16 - S.y), e]);
+  }
+  out.sort((a, b) => a[0] - b[0]);
+  return out.map((x) => x[1]);
+}
+function openHere() {
+  if (busy()) return;
+  const L = hereList(); const orenHere = f('introDone') && !S.hearing;
+  let h = '<h2>Who and what is here</h2><p class="sub">' + esc($('#place').textContent) + '. Nearest first. Choose one to walk there.</p><div class="opts">';
+  if (orenHere) h += '<button class="choice" data-here="oren"><span class="ct">Talk: Oren</span></button>';
+  h += L.map((e, i) => '<button class="choice" data-here="' + i + '"><span class="ct">' + esc(targetLabel(e)) + '</span></button>').join('');
+  if (!L.length && !orenHere) h += '<p class="sub">Nothing to talk to or look at here yet.</p>';
+  openModal(h + '</div>', 'here');
+  document.querySelectorAll('#modalBody [data-here]').forEach((b) => b.onclick = () => {
+    const k = b.dataset.here; closeModal(); if (busy()) return;
+    if (k === 'oren') { interact({ id: 'oren', name: 'Oren', oren: true }); return; }
+    const e = L[+k]; if (!e) return;
+    if (!walkToTile(0, 0, e)) announce('There is no way to reach ' + e.name + ' from here yet.');
+    else if (!busy()) announce('Walking to ' + e.name + '.');
+  });
 }
 let hintMark = null; // { id, name }: what Oren's last hint pointed at
 function setHintMark(id) {
@@ -8507,7 +8544,7 @@ function render(t) {
   if (tg) {
     let tx2, ty2; if (tg.oren) { tx2 = oren.x; ty2 = oren.y - 46; } else { const [ex, ey] = entPos(tg); tx2 = (ex + (tg.w || 1) / 2) * T; ty2 = ey * T - (tg.kind === 'npc' ? 18 : 2); }
     pr.style.transform = 'translate(' + Math.round((tx2 - camX) * zoom) + 'px,' + Math.round((ty2 - camY) * zoom) + 'px) translate(-50%,-100%)';
-    pr.textContent = (tg.kind === 'npc' || tg.oren ? 'Talk: ' : tg.enter ? 'Enter: ' : 'Look: ') + tg.name; pr.classList.add('show');
+    pr.textContent = targetLabel(tg); pr.classList.add('show');
     $('#talkBtn').classList.add('ready'); $('#talkBtn').setAttribute('aria-label', (tg.kind === 'npc' || tg.oren ? 'Talk to ' : tg.enter ? 'Enter ' : 'Look at ') + tg.name);
   } else { pr.classList.remove('show'); $('#talkBtn').classList.remove('ready'); $('#talkBtn').removeAttribute('aria-label'); }
   // Oren's hint marker (its text equivalent is the "Oren pointed" tag in the HUD)
@@ -9842,6 +9879,7 @@ function wire() {
   $('#talkBtn').onclick = () => { ac(); interact(); };
   $('#lanternBtn').onclick = () => { ac(); toggleLantern(); };
   $('#journalBtn').onclick = () => (S && S.academy ? openAlbum() : openJournal());
+  { const hb = $('#hereBtn'); if (hb) hb.onclick = () => { ac(); openHere(); }; }
   { const mb = $('#mapBtn'); if (mb) mb.onclick = () => { if (S && S.academy && !busy()) openAcademyMap(); }; }
   { const ab = $('#academyBtn'); if (ab) ab.onclick = () => { ac(); startAcademy(); }; }
   $('#menuBtn').onclick = () => openSettings();
