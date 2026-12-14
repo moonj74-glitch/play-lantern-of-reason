@@ -7108,7 +7108,7 @@ NODES['dock.idle'] = { sp: 'narr', t: 'The dockhand shrugs. "Gorran does the tal
 let srQ = [], srT = 0;
 function announce(t) {
   if (!t) return; srQ.push(String(t)); clearTimeout(srT);
-  srT = setTimeout(() => { const el = $('#sr'); if (!el) return; const line = srQ.join(' '); srQ = []; (window.__LR_sr = window.__LR_sr || []).push(line); el.textContent = ''; setTimeout(() => { el.textContent = line; }, 40); }, 150);
+  srT = setTimeout(() => { const el = $('#sr'); if (!el) return; const line = srQ.join(' '); srQ = []; { const sl = window.__LR_sr = window.__LR_sr || []; sl.push(line); if (sl.length > 300) sl.shift(); } el.textContent = ''; setTimeout(() => { el.textContent = line; }, 40); }, 150);
 }
 
 /* ---------------- toast & hud ---------------- */
@@ -8462,8 +8462,11 @@ function drawTapFx(g, t) {
   if (path) { const end = path[path.length - 1], pulse = SET.reduced ? 0 : Math.sin(t * 6) * 0.8; g.fillStyle = 'rgba(255,214,140,.35)'; g.beginPath(); g.ellipse(end[0], end[1] - 2, 5.5 + pulse, 2.6 + pulse * 0.4, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,224,160,.8)'; g.lineWidth = 1.2; g.stroke(); }
 }
 let staticDrawn = null;   // v0.8.8: the title and end screens are cleared once, not every frame
+let modalDrawn = null;    // v0.8.9: the world under an open panel is drawn once per canvas size
 function render(t) {
   if (modalOpen() && /(^| )(theatre|bridge|arch|cistern|forge)( |$)/.test($('#modal').className)) return;
+  // v0.8.9: under any other panel the world is drawn once (and again after a resize), then left still until the panel closes
+  if (modalOpen()) { const mk = cv.width + 'x' + cv.height; if (modalDrawn === mk) return; modalDrawn = mk; } else modalDrawn = null;
   if (screen === 'title' || screen === 'end') { if (staticDrawn === screen + ':' + cv.width + 'x' + cv.height) return; staticDrawn = screen + ':' + cv.width + 'x' + cv.height; } else staticDrawn = null;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#14100d'; ctx.fillRect(0, 0, cv.width, cv.height);
   if (screen === 'intro') drawIntroArt(t);
