@@ -6326,7 +6326,7 @@ function lsDel(k) { if (restoreBlocked) return false; try { localStorage.removeI
 
 let reducedPref = false;
 try { reducedPref = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* ignore */ }
-const SET = Object.assign({ text: 'm', instant: false, reduced: reducedPref, left: false, sound: 0.5, music: 0.5 }, lsGet(SKEY) || {});
+const SET = Object.assign({ text: 'm', instant: reducedPref, reduced: reducedPref, left: false, sound: 0.5, music: 0.5 }, lsGet(SKEY) || {});
 function applySettings() {
   document.documentElement.dataset.text = SET.text;
   document.body.classList.toggle('left', !!SET.left);
@@ -7255,12 +7255,15 @@ function typeText(text) {
   typeTimer = setInterval(step, 22);
 }
 function finishTyping() { if (D && D.typing) { clearInterval(typeTimer); D.typing = false; $('#dlgText').innerHTML = renderText(D.full); afterTyped(); } }
+/* v0.8.9: a lantern word is marked only as a whole word or phrase, never inside a longer word ("safe" in "unsafe").
+   No lookbehind: Safari before 16.4 can't parse it. The character before the word is captured and put back. */
+const LW_EDGE = 'A-Za-z0-9\u00C0-\u024F';
 function renderText(text) {
   let h = esc(text);
   if (D && D.lantern && D.node.lantern) {
     for (const w of D.node.lantern.words) {
-      const re = new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
-      h = h.replace(re, '<mark class="lw">$1</mark>');
+      const re = new RegExp('(^|[^' + LW_EDGE + '])(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![' + LW_EDGE + '])', 'gi');
+      h = h.replace(re, '$1<mark class="lw">$2</mark>');
     }
   }
   return h;
