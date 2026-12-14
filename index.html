@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14100d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Lantern of Reason</title>
@@ -1243,7 +1244,7 @@ const NODES = {
             f: { p: [{ is: ['Gorran', 'fallacy'] }], c: { is: ['Crew', 'innocent'] } },
             tray: [
               { id: 'clear', t: 'Bad argument, innocent crew', people: { Gorran: ['fallacy'], Crew: ['innocent'] }, why: 'Holds: Gorran argued badly and the crew brought nothing. The premise and the conclusion are both true here.' },
-              { id: 'luck', t: 'Bad argument, guilty crew', people: { Gorran: ['fallacy'], Crew: [] }, why: 'Leaks: Gorran argued badly, yet the crew did bring the sickness. The premise is true here and the conclusion false. Bad reasoning can still land on a true conclusion. Invalid.' },
+              { id: 'luck', t: 'Bad argument, guilty crew', people: { Gorran: ['fallacy'], Crew: [] }, why: 'Leaks: Gorran argued badly, yet the crew did bring the sickness. The premise is true here and Oren’s conclusion is false. Gorran’s bad reasoning still landed on a true conclusion here: the crew did bring it. Invalid.' },
               { id: 'fair', t: 'Gorran argued well', people: { Gorran: [], Crew: ['innocent'] }, why: 'Won’t pour: premise 1 is false here. Gorran’s argument wasn’t a fallacy, so this can’t test Oren’s.' }] }] } } },
       { id: 'correct', t: 'Easy, Oren. His reasoning doesn’t hold up, but that doesn’t prove the opposite. If the Vessari are in the clear, it’s because of what we found.', go: 'harbor.5',
         fx: () => { G.crowd(4); G.trust(1); G.note('fallacyfallacy', 'Oren said Gorran’s bad argument proved the Vessari innocent. You pointed out that only evidence could do that.'); },
@@ -7203,7 +7204,7 @@ function showNode(id) {
   const n = NODES[id];
   if (!n) { console.warn('missing node', id); return endDialog(); }
   if (!D.ck || n.ckpt) { const live = Object.assign({}, S); delete live.resume; D.ck = { node: id, json: JSON.stringify(live) }; }
-  D.id = id; D.node = n; D.lantern = false; D.locked = false; (window.__LR_log = window.__LR_log || []).push(id);
+  D.id = id; D.node = n; D.lantern = false; D.locked = false; { const lg = (window.__LR_log = window.__LR_log || []); lg.push(id); if (lg.length > 300) lg.shift(); }
   const text = fillName(resolve(n.t));
   if (n.fx) n.fx();
   // A long line is shown in pages so it fits a phone screen. Only plain lines: a line with choices or a lantern
@@ -8420,7 +8421,10 @@ function drawTapFx(g, t) {
   if (age < 0.5 && !tapFx.quiet && !SET.reduced) { const a = 1 - age / 0.5; g.strokeStyle = 'rgba(255,214,140,' + (a * 0.9).toFixed(3) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(tapFx.x, tapFx.y - 2, 6 + age * 22, 3 + age * 10, 0, 0, 7); g.stroke(); }
   if (path) { const end = path[path.length - 1], pulse = SET.reduced ? 0 : Math.sin(t * 6) * 0.8; g.fillStyle = 'rgba(255,214,140,.35)'; g.beginPath(); g.ellipse(end[0], end[1] - 2, 5.5 + pulse, 2.6 + pulse * 0.4, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,224,160,.8)'; g.lineWidth = 1.2; g.stroke(); }
 }
+let staticDrawn = null;   // v0.8.8: the title and end screens are cleared once, not every frame
 function render(t) {
+  if (modalOpen() && /(^| )(theatre|bridge|arch|cistern|forge)( |$)/.test($('#modal').className)) return;
+  if (screen === 'title' || screen === 'end') { if (staticDrawn === screen + ':' + cv.width + 'x' + cv.height) return; staticDrawn = screen + ':' + cv.width + 'x' + cv.height; } else staticDrawn = null;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#14100d'; ctx.fillRect(0, 0, cv.width, cv.height);
   if (screen === 'intro') drawIntroArt(t);
   if (!S || screen !== 'world') return;
@@ -9876,7 +9880,7 @@ function wire() {
   $('#continueBtn').onclick = () => { ac(); resumeSaved(loadSave()); };
   $('#replayBtn').onclick = () => { ac(); openReplayMenu(); };
   $('#settingsBtn').onclick = () => openSettings();
-  $('#aboutBtn').onclick = () => { openModal('<h2>About</h2><p>Lantern of Reason is a prototype campaign: eight missions across the island city of Aster' + (Object.keys(MODS).length + 1 >= 8 ? '.' : ', of which the first ' + (Object.keys(MODS).length + 1) + ' are built.') + ' It tests two things: whether investigating is fun, and whether players can explain why an argument fails without leaning on its label.</p><p>In a debate, choose Show what you found\u2026 to put a piece of evidence forward. Some evidence answers a claim outright, some only chips at it, and some doesn\u2019t bear on it at all. The crowd cheers what it likes to hear, which isn\u2019t always the same thing.</p><p class="sub">Keyboard: arrows or WASD to move, Space to talk, L for the lantern, J for the journal, Esc to close. On a phone: the pad, or tap where you want to go.</p><button class="btn ghost" id="aboutSources">Sources and notes</button>', 'about'); $('#aboutSources').onclick = () => openSources(); };
+  $('#aboutBtn').onclick = () => { openModal('<h2>About</h2><p>Lantern of Reason is a prototype campaign: eight missions across the island city of Aster' + (Object.keys(MODS).length + 1 >= 8 ? '.' : ', of which the first ' + (Object.keys(MODS).length + 1) + ' are built.') + ' It tests two things: whether investigating is fun, and whether players can explain why an argument fails without leaning on its label.</p><p>Lantern Academy is a school to explore: try each idea with your hands, then use it in the story.</p><p>In a debate, choose Show what you found\u2026 to put a piece of evidence forward. Some evidence answers a claim outright, some only chips at it, and some doesn\u2019t bear on it at all. The crowd cheers what it likes to hear, which isn\u2019t always the same thing.</p><p class="sub">Keyboard: arrows or WASD to move, Space to talk, L for the lantern, J for the journal, Esc to close. On a phone: the pad, or tap where you want to go.</p><button class="btn ghost" id="aboutSources">Sources and notes</button>', 'about'); $('#aboutSources').onclick = () => openSources(); };
   $('#introNext').onclick = introNext;
   $('#introSkip').onclick = introDone;
 }
