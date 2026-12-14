@@ -6309,11 +6309,14 @@ const RKEY = 'lantern.replay.v1', NKEY = 'lantern.starts.v1', PRKEY = 'lantern.p
 const RESTORE_KEY='lantern.restore.recovery.v1';
 /* v0.7.0: Lantern Academy keeps its own slot. Nothing in the Academy ever writes the campaign, its backup, its snapshots or a replay. */
 const AKEY = 'lantern.academy.v1';
+/* v0.8.8: when this device last downloaded a backup and last showed the reminder. Not part of a backup, a restore or a new game. */
+const BNKEY = 'lantern.backupnote.v1';
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* ignore */ }
 /* the stored slots a backup restore replaces, in order (recovery runs at startup, so these are defined first); a format 1 file (before v0.7.4) never touches the Academy slot */
 const CAMPAIGN_KEYS = [GKEY, BKEY, RKEY, NKEY];
 const RESTORE_KEYS = CAMPAIGN_KEYS.concat(SKEY), RESTORE_KEYS_ACADEMY = RESTORE_KEYS.concat(AKEY);
-let restoreBlocked=false;
-try { recoverInterruptedRestore(); } catch(e) { restoreBlocked=true; }
+let restoreBlocked=false, restoreRecordBad=false;
+try { recoverInterruptedRestore(); } catch(e) { restoreBlocked=true; restoreRecordBad = e instanceof SyntaxError || (e && e.message === 'Invalid restore recovery record'); }
 function lsGet(k) { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 function lsSet(k, v) { if (restoreBlocked) return false; try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 function lsDel(k) { if (restoreBlocked) return false; try { localStorage.removeItem(k); return true; } catch (e) { return false; } }
@@ -6428,13 +6431,30 @@ function savedButUnusable() {
   const raw = (k) => { try { return localStorage.getItem(k) !== null; } catch (e) { return false; } };
   return (raw(GKEY) || raw(BKEY)) && !loadSave();
 }
+/* v0.8.8: a later build may rename or remove a checkpoint or a map. Repair such a save instead of rejecting it: an unknown
+   checkpoint is dropped, and an unknown map puts the player at the start of their mission's area. Returns true if it changed. */
+function repairSave(s) {
+  if (!isObj(s)) return false;
+  let fixed = false;
+  if (s.resume != null && !(typeof s.resume === 'string' && Object.prototype.hasOwnProperty.call(NODES, s.resume))) { delete s.resume; fixed = true; }
+  if (typeof s.map !== 'string' || !Object.prototype.hasOwnProperty.call(MAPS, s.map)) {
+    const n = s.mission == null ? 1 : s.mission, M = Number.isInteger(n) && n >= 2 ? MODS[n] : null;
+    let st = null;
+    if (M && M.start) st = { map: M.map, x: M.start.x * T + 16, y: M.start.y * T + 26, dir: M.start.dir || 'u' };
+    else if (n === 1) { const b = newState(); st = { map: b.map, x: b.x, y: b.y, dir: b.dir }; }
+    if (st) { Object.assign(s, st); fixed = true; }
+  }
+  return fixed;
+}
+const REPAIRED = new WeakSet();
+function repaired(s) { if (repairSave(s)) REPAIRED.add(s); return s; }
 function loadSave() {
   if(restoreBlocked)return null;
-  const a = lsGet(GKEY); if (saveOk(a) && !a.replay) return a;
-  const b = lsGet(BKEY); if (saveOk(b) && !b.replay) return b;
+  const a = repaired(lsGet(GKEY)); if (saveOk(a) && !a.replay) return a;
+  const b = repaired(lsGet(BKEY)); if (saveOk(b) && !b.replay) return b;
   return null;
 }
-function loadReplay() { if(restoreBlocked)return null;const r = lsGet(RKEY); return saveOk(r) && r.replay ? r : null; }
+function loadReplay() { if(restoreBlocked)return null;const r = repaired(lsGet(RKEY)); return saveOk(r) && r.replay ? r : null; }
 /* Mission-entry snapshots of the campaign (from v0.6.0), so a finished mission can be replayed from exactly where it began. */
 function snapsFor(sv) { const st = lsGet(NKEY); return st && sv && st.seed === sv.seed && st.snaps ? st.snaps : {}; }
 function snapTake() {
@@ -6448,7 +6468,9 @@ function snapTake() {
 
 /* Portable backups: explicit typed validation before any stored progress changes. */
 const BACKUP_LIMIT = 16000000;
+let backupRepaired = false;
 function validateBackup(value) {
+  backupRepaired = false;
   const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
   const bad = () => { throw new Error('Invalid Lantern backup'); };
   const num = (lo=0,hi=1e12) => v => { if(typeof v!=='number'||!Number.isFinite(v)||v<lo||v>hi)bad();return v; };
@@ -6479,6 +6501,8 @@ function validateBackup(value) {
       refl:array(rec({p:text(),c:text(),tone:choice(['good','ok','bad']),t:text()},['p','c','tone','t']),20000),reflNew:bool});
   const STATE_REQUIRED=['v','name','map','x','y','dir','flags','clues','clueOrder','notes','noteOrder','picked','trust','crowd','hcrowd','bond','scene','hearing','done','stats','started','tm','seed','ledger','tried','mission','history','purse'];
   function state(v) {
+    // v0.8.8: a checkpoint removed by a later build is dropped on a copy (never on the file's own data); an unknown map is still refused
+    if(isObj(v)&&v.resume!=null&&!(typeof v.resume==='string'&&own(NODES,v.resume))){v=Object.assign({},v);delete v.resume;backupRepaired=true;}
     const spec=stateSpec();
     const out=object(v,spec,STATE_REQUIRED);
     const map=MAPS[out.map];if(out.x>=map.W*T||out.y>=map.H*T)bad();
@@ -6571,6 +6595,7 @@ function downloadBackup() {
     if(blob.size>BACKUP_LIMIT)throw new Error('Too large');
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Lantern-of-Reason-save-'+new Date().toISOString().slice(0,10)+'.json';
     document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    { const bn = lsGet(BNKEY) || {}; bn.lastBackupAt = Date.now(); lsSet(BNKEY, bn); }
     toast('Backup download requested. Keep the file outside the browser.');
   } catch(e) {
     toast(e.code==='academy'?'Your Academy progress on this device could not be read, so no backup file was made. Nothing has changed.':
@@ -6602,8 +6627,9 @@ function replaceStoredSlots(rows, expected) {
 function restoreBackup(bundle) {
   const validated = validateBackup(bundle);
   replaceStoredSlots(restoreEntries(validated).map(([key, value]) => [key, value === null ? null : JSON.stringify(value)]));
-  const b = validated;
+  const b = validated, fixed = backupRepaired;
   clearTimeout(saveTimer);dropDialog();S=null;Object.assign(SET,b.settings);applySettings();modalOnClose=null;closeModal();showTitle();
+  if (fixed) toast('Part of this backup pointed at a checkpoint that has changed. You will resume in the same area, without that checkpoint.', 'note');
 }
 /* Recovery records hold exact old bytes for a campaign reset or for either version of a downloaded backup restore. */
 function recoverInterruptedRestore() {
@@ -7528,7 +7554,7 @@ function openSettings() {
     (S && S.academy ? '<p class="sub small">You are in Lantern Academy. Its progress is saved separately from your story campaign, and is included in save backups.</p>' : '') +
     (S && S.replay ? '<p class="sub small">You are replaying Mission ' + S.replay + '. It is saved separately from your campaign.</p>' : '') +
     '<p class="sub small">Progress saves automatically on this device.</p><p class="sub small" id="saveStatus">' + esc(saveStatusText()) + '</p>' +
-    '<h3>Save backup</h3><p class="sub small">Download your campaign, notebook, mission checkpoints, replay, Lantern Academy progress and settings before clearing browser data. Keep the file in Downloads or another safe folder. Restore is also available here from the title screen.</p>' +
+    '<h3>Save backup</h3><p class="sub small">Download your campaign, notebook, mission checkpoints, replay, Lantern Academy progress and settings before clearing browser data. Keep the file in Downloads or another safe folder. Restore is also available here from the title screen.</p><p class="sub small">On iPhone and iPad, Safari can erase progress if you don’t open the game for a week. Download a backup, or add the game to your Home Screen.</p>' +
     '<button id="downloadBackup" class="btn">Download save backup</button><label class="row"><span>Restore a downloaded backup</span><input id="backupFile" type="file" accept=".json,application/json"></label>';
   openModal(h, 'settings');
   document.querySelectorAll('#modalBody .seg button').forEach((b) => b.onclick = () => { SET.text = b.dataset.t; applySettings(); openSettings(); });
@@ -8496,13 +8522,52 @@ const MISSION_NAMES = ['', 'The Wells', 'The Market of Promises', 'Temple of Syl
 const misLabel = (n) => 'Mission ' + n + ' \u00b7 ' + (MISSION_NAMES[n] || '');
 function showTitle() {
   setScreen('title'); titleSub();
-  if(restoreBlocked){toast('An interrupted restore needs recovery. Free some storage and reload before playing. Your recovery copy has been kept.');$('#newBtn').disabled=true;if($('#academyBtn'))$('#academyBtn').disabled=true;}
+  if(restoreBlocked){toast(restoreRecordBad?'An interrupted restore left a recovery record that can\u2019t be read. Use the button below to download a copy of it and then discard it.':'An interrupted restore needs recovery. Free some storage and reload before playing. Your recovery copy has been kept.');$('#newBtn').disabled=true;if($('#academyBtn'))$('#academyBtn').disabled=true;}
   const sv = loadSave(), rp = loadReplay();
   $('#continueBtn').hidden = !sv;
   $('#continueBtn').innerHTML = sv ? esc(sv.done ? 'See your ending' : 'Continue as ' + sv.name) + '<small>' + esc(misLabel(sv.mission || 1)) + '</small>' : 'Continue';
   $('#replayBtn').hidden = !(rp || replayList(sv).length);
   { const ab = $('#academyBtn'), as = loadAcademy(); if (ab) ab.innerHTML = as ? 'Return to the Academy<small>' + esc(as.name) + ' \u00b7 ' + as.ac.cardOrder.length + ' of ' + ACADEMY.CARDS.length + ' cards</small>' : 'Enter Lantern Academy<small>Explore, puzzle and collect</small>'; }
   const un = $('#saveNote'); if (un) { un.hidden = restoreBlocked || !savedButUnusable(); un.textContent = 'A saved game was found on this device but couldn\u2019t be read. If you downloaded a save backup, restore it in Settings; starting a new game will replace the unreadable save.'; }
+  recoveryDiscardButton();
+  backupReminder(sv || as0());
+}
+function as0() { try { return loadAcademy(); } catch (e) { return null; } }
+/* v0.8.8: Safari on iPhone and iPad can erase a site's storage after a week without a visit. Remind, gently, when progress
+   exists and no backup has been downloaded in five days; at most once a day. */
+const BACKUP_NUDGE_MS = 5 * 864e5;
+function backupReminder(has) {
+  if (!has || restoreBlocked) return;
+  const bn = lsGet(BNKEY) || {}, now = Date.now();
+  if (typeof bn.lastBackupAt === 'number' && now - bn.lastBackupAt < BACKUP_NUDGE_MS) return;
+  if (typeof bn.nudgedAt === 'number' && now - bn.nudgedAt < 864e5) return;
+  bn.nudgedAt = now; lsSet(BNKEY, bn);
+  toast(typeof bn.lastBackupAt === 'number' ? 'It has been a while since your last save backup. You can download one in Settings.' : 'Tip: download a save backup in Settings, so your progress is safe if the browser clears its storage.', 'note');
+}
+/* v0.8.8: an unreadable restore-recovery record would block play for good. Offer to download a copy of it, then discard it. */
+function recoveryDiscardButton() {
+  const old = $('#discardRecovery'); if (old) old.remove();
+  if (!restoreBlocked || !restoreRecordBad) return;
+  let raw = null; try { raw = localStorage.getItem(RESTORE_KEY); } catch (e) { return; }
+  if (raw === null) return;
+  const b = document.createElement('button'); b.id = 'discardRecovery'; b.className = 'btn ghost';
+  b.textContent = 'Discard the unreadable recovery record';
+  let saved = false;
+  b.onclick = () => {
+    if (!saved) {
+      try {
+        const url = URL.createObjectURL(new Blob([raw], { type: 'application/json' })), a = document.createElement('a');
+        a.href = url; a.download = 'Lantern-of-Reason-recovery-record-' + new Date().toISOString().slice(0, 10) + '.json';
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+      } catch (e) { toast('The copy could not be downloaded. Nothing has changed.', 'bad'); return; }
+      saved = true; b.textContent = 'Copy downloaded. Discard the record and reload';
+      toast('A copy of the record was downloaded. Press the button again to discard it and reload.', 'note');
+      return;
+    }
+    try { localStorage.removeItem(RESTORE_KEY); } catch (e) { toast('The record could not be removed. Nothing has changed.', 'bad'); return; }
+    location.reload();
+  };
+  const tb = document.querySelector('#title .tbtns'); if (tb) tb.appendChild(b);
 }
 /* finished missions of the campaign save, each with its campaign ending and whether a mission-entry snapshot exists */
 function replayList(sv) {
@@ -8535,7 +8600,8 @@ function startReplay(n) {
   startIntro([first].concat(M ? M.intro : INTRO), M ? M.introLast || 'Begin' : 'Go down the hill');
 }
 function resumeSaved(sv) {
-  if (!sv) return; S = sv; ownSlot(); if (S.done) { delete S.resume; showEnd(); return; }
+  if (!sv) return; const fixed = REPAIRED.has(sv); S = sv; ownSlot();
+  if (fixed) toast('Resumed at the start of this area.', 'note'); if (S.done) { delete S.resume; showEnd(); return; }
   const r = S.resume; delete S.resume; if (S.hearing) S.scene = MIS() >= 2 ? 'court' : 'hearing'; else if (S.scene === 'harbor') S.scene = null; enterWorld(r);
 }
 function newGame(fromEnding = false) {
@@ -8634,8 +8700,9 @@ const ENDING_TITLES = {
 };
 /* the end screen in a replay: labeled, no hand-off, back to the title instead of a new campaign */
 function endButtons(n, hasNext) {
-  if (S.replay) return '<p class="sub small replaynote">This was a replay. Your campaign is saved separately and hasn\u2019t changed.</p><div class="row btns"><button class="btn primary" id="endTitle">Back to the title</button><button class="btn" id="endNotes">Read your field notes</button></div>';
-  return '<div class="row btns">' + (hasNext ? '<button class="btn primary" id="endNext">Go on to Mission ' + (n + 1) + '</button>' : '') + '<button class="btn" id="endNotes">Read your field notes</button><button class="btn" id="endAgain">Play again from the start</button></div>';
+  const bk = '<div class="row btns"><button class="btn ghost" id="endBackup">Download save backup</button></div><p class="sub small">Keep the file outside the browser, so this progress survives if the browser clears its storage.</p>';
+  if (S.replay) return '<p class="sub small replaynote">This was a replay. Your campaign is saved separately and hasn\u2019t changed.</p><div class="row btns"><button class="btn primary" id="endTitle">Back to the title</button><button class="btn" id="endNotes">Read your field notes</button></div>' + bk;
+  return '<div class="row btns">' + (hasNext ? '<button class="btn primary" id="endNext">Go on to Mission ' + (n + 1) + '</button>' : '') + '<button class="btn" id="endNotes">Read your field notes</button><button class="btn" id="endAgain">Play again from the start</button></div>' + bk;
 }
 function wireEndButtons() {
   const t = $('#endTitle'); if (t) t.onclick = () => {
@@ -8643,19 +8710,22 @@ function wireEndButtons() {
     S = null; showTitle();
   };
   const a = $('#endAgain'); if (a) a.onclick = () => newGame(true);
+  const bk = $('#endBackup'); if (bk) bk.onclick = downloadBackup;
   const h = $('#endBody h1'); if (h) { h.setAttribute('tabindex', '-1'); setTimeout(() => { try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }, 50); }
 }
 function campaignRecord() {
   const L = []; for (let n = 1; n <= 8; n++) { const key = n === MIS() ? (S.ending || (n >= 2 ? MODS[n].ending() : G.ending())) : S.history && S.history['m' + n] && S.history['m' + n].ending; L.push([n, (ENDING_TITLES[n] || {})[key] || 'Not played']); }
   return '<div class="happened record"><h3>' + (S.replay ? 'The campaign record in this replay' : 'Your campaign') + '</h3><ol>' + L.map(([n, t]) => '<li><span>' + esc(misLabel(n)) + '</span> <b>' + esc(t) + '</b></li>').join('') + '</ol></div>';
 }
+/* v0.8.8: stored playtest answers prefill only for the campaign (seed) that wrote them; older answers without a seed stay stored but are not shown */
+function ptMine(a) { return isObj(a) && a.seed === S.seed ? a : {}; }
 function showEnd() {
   setScreen('end'); toastQ = []; $('#toast').classList.remove('show');
   if (MIS() >= 2) return showEndMod();
   const [title, sub] = ENDINGS[S.ending || G.ending()];
   const secrets = (f('page') ? 1 : 0) + (f('invoice') ? 1 : 0);
   const prop = { act: 'Close the pump and watch the counts to check yourself', precaution: 'Close the pump as a precaution, keep investigating', cautious: 'Boil water and keep investigating', overclaim: 'Close the pump (claimed as certain)', overreach: 'Close every pump', wait: 'Change nothing' }[f('proposal')] || '—';
-  const PK = S.replay ? PRKEY : PKEY; const pt = (S.replay ? (lsGet(PK) || {}).m1 : lsGet(PK)) || {};
+  const PK = S.replay ? PRKEY : PKEY; const pt = ptMine(S.replay ? (lsGet(PK) || {}).m1 : lsGet(PK));
   $('#endBody').innerHTML =
     '<p class="kicker">' + (S.replay ? 'Replay \u00b7 ' : '') + 'Mission 1 complete</p><h1>' + esc(title) + '</h1><p class="sub">' + esc(sub) + '</p>' +
     '<div class="happened"><h3>What happened in Lowmarket</h3><ul>' + G.happened().map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' +
@@ -8670,8 +8740,8 @@ function showEnd() {
     endButtons(1, true);
   let nextV = pt.next || '';
   document.querySelectorAll('#ptNext button').forEach((b) => b.onclick = () => { nextV = b.dataset.v; document.querySelectorAll('#ptNext button').forEach((x) => x.classList.toggle('on', x === b)); });
-  const collect = () => ({ explain: $('#pt1').value, guessing: $('#pt2').value, more: $('#pt3').value, next: nextV, ending: title, at: new Date().toISOString() });
-  const store1 = (a) => { if (!S.replay) return lsSet(PKEY, a); const all = lsGet(PRKEY) || {}; all.m1 = a; lsSet(PRKEY, all); };
+  const collect = () => ({ explain: $('#pt1').value, guessing: $('#pt2').value, more: $('#pt3').value, next: nextV, ending: title, at: new Date().toISOString(), seed: S.seed });
+  const store1 = (a) => { if (!S.replay) { const old = lsGet(PKEY); return lsSet(PKEY, isObj(old) && old.seed === S.seed ? Object.assign({}, old, a) : a); } const all = lsGet(PRKEY) || {}; all.m1 = a; lsSet(PRKEY, all); };
   $('#ptSave').onclick = () => { $('#ptMsg').textContent = store1(collect()) ? 'Saved on this device.' : 'Couldn\u2019t save on this device.'; };
   $('#ptCopy').onclick = () => {
     const a = collect(); store1(a);
@@ -8688,7 +8758,7 @@ function showEnd() {
   wireEndButtons();
 }
 function showEndMod() {
-  const M = MOD(), n = MIS(), E = M.endInfo(); const PK = S.replay ? PRKEY : PKEY; const pt = (lsGet(PK) || {})['m' + n] || {}; const nextM = MODS[n + 1];
+  const M = MOD(), n = MIS(), E = M.endInfo(); const PK = S.replay ? PRKEY : PKEY; const pt = ptMine((lsGet(PK) || {})['m' + n]); const nextM = MODS[n + 1];
   $('#endBody').innerHTML =
     '<p class="kicker">' + (S.replay ? 'Replay \u00b7 ' : '') + 'Mission ' + n + ' complete</p><h1>' + esc(E.title) + '</h1><p class="sub">' + esc(E.sub) + '</p>' +
     '<div class="happened"><h3>What happened</h3><ul>' + E.happened.map((x) => '<li>' + esc(fillName(x)) + '</li>').join('') + '</ul></div>' +
@@ -8701,7 +8771,7 @@ function showEndMod() {
     '<label>Was it fun to explore? What do you want more of?<textarea id="pt3" rows="2">' + esc(pt.more || '') + '</textarea></label>' +
     '<div class="row btns"><button class="btn primary" id="ptSave">Save answers</button><button class="btn" id="ptCopy">Copy results</button></div><p class="sub small" id="ptMsg"></p></div>' +
     endButtons(n, !!nextM);
-  const collect = () => ({ explain: $('#pt1').value, guessing: $('#pt2').value, more: $('#pt3').value, ending: E.title, at: new Date().toISOString() });
+  const collect = () => ({ explain: $('#pt1').value, guessing: $('#pt2').value, more: $('#pt3').value, ending: E.title, at: new Date().toISOString(), seed: S.seed });
   const store = (a) => { const all = lsGet(PK) || {}; all['m' + n] = a; return lsSet(PK, all); };
   const nx = $('#endNext'); if (nx) nx.onclick = () => { ac(); beginMission(n + 1); };
   $('#ptSave').onclick = () => { $('#ptMsg').textContent = store(collect()) ? 'Saved on this device.' : 'Couldn\u2019t save on this device.'; };
@@ -8924,7 +8994,9 @@ function openAlbum() {
   }).join('');
   const n = a.cardOrder.length;
   openModal('<h2>Your album</h2><p class="sub">' + n + ' of ' + ACADEMY.CARDS.length + ' cards. Cards are tools: each one says how to use it.</p><ul class="acalbum">' + cards + '</ul>' +
-    '<h3>Skills</h3><p class="sub small">Each skill is taught in four steps: shown, guided, practised, then applied on your own.</p><ul class="acskills">' + sk + '</ul>' + lanternHtml(), 'album');
+    '<h3>Skills</h3><p class="sub small">Each skill is taught in four steps: shown, guided, practised, then applied on your own.</p><ul class="acskills">' + sk + '</ul>' + lanternHtml() +
+    '<h3>Save backup</h3><p class="sub small">Download your Academy and campaign progress, and keep the file outside the browser.</p><button id="albumBackup" class="btn">Download save backup</button>', 'album');
+  const ab = $('#albumBackup'); if (ab) ab.onclick = downloadBackup;
 }
 function lanternHtml() {
   const p = acPiecesCache || acPieces(), n = p.filter(Boolean).length;
