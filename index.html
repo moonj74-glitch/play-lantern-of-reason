@@ -32,7 +32,7 @@ body.inworld #hud { display: flex; }
 #trustLamps i { width: 7px; height: 9px; border-radius: 2px; background: #3a3026; display: block; }
 #trustLamps i.on { background: var(--gold); box-shadow: 0 0 5px rgba(255,200,100,.6); }
 .hr { display: flex; gap: 6px; pointer-events: auto; }
-.hbtn { background: rgba(20,16,13,.82); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 14px; color: var(--ink); min-height: 40px; }
+.hbtn { background: rgba(20,16,13,.82); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 14px; color: var(--ink); min-height: 44px; }
 .hbtn:hover { border-color: var(--gold2); }
 
 /* crowd meter */
@@ -88,7 +88,7 @@ body.left #pad { flex-direction: row-reverse; }
 .dlg-who { display: flex; align-items: center; gap: 10px; }
 #dlgFace { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #4a3a2c, #241b14); box-shadow: inset 0 0 0 2px rgba(232,180,90,.55), 0 2px 6px rgba(0,0,0,.35); flex: none; }
 #dlgName { font-family: var(--serif); font-weight: 700; font-size: calc(var(--fs) * .95); letter-spacing: .02em; }
-#lanternBtnD { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; background: #2f2419; border: 1px solid var(--line); color: var(--gold); border-radius: 18px; padding: 5px 11px; font-size: 13px; }
+#lanternBtnD { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; background: #2f2419; border: 1px solid var(--line); color: var(--gold); border-radius: 18px; padding: 8px 14px; font-size: 13px; min-height: 44px; }
 #lanternBtnD.glow { animation: lpulse 1.6s ease-in-out infinite; }
 #lanternBtnD.raised { background: #6d4f20; color: #fff3c4; border-color: #ffd98a; animation: none; }
 body.reduced #lanternBtnD.glow, body.reduced #lanternBtn.pulse { animation: none; border-color: #ffd98a; }
@@ -139,8 +139,9 @@ body.reduced #slam.on .slam-card { animation: none; }
 #modal { position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; background: rgba(8,6,5,.72); display: none; align-items: center; justify-content: center; z-index: 40; padding: calc(10px + var(--st)) 10px calc(10px + var(--sb)); }
 #modal.open { display: flex; }
 .mpanel { position: relative; width: min(640px, 100%); max-height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--panel); border: 1px solid var(--line); border-top: 2px solid var(--gold2); border-radius: 14px; padding: 16px 16px 20px; }
-#modalClose { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; border-radius: 50%; background: #2c231a; border: 1px solid var(--line); font-size: 22px; line-height: 1; color: var(--ink2); }
+#modalClose { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border-radius: 50%; background: #2c231a; border: 1px solid var(--line); font-size: 22px; line-height: 1; color: var(--ink2); }
 #modalBody h2 { font-family: var(--serif); color: var(--gold); margin: 2px 44px 10px 0; font-size: 22px; }
+#modalBody h2[tabindex="-1"]:focus { outline: none; }
 #modalBody h3 { font-family: var(--serif); margin: 0 0 4px; font-size: 17px; color: var(--ink); }
 #modalBody p { line-height: 1.5; font-size: calc(var(--fs) * .88); }
 .sub { color: var(--ink2); font-size: 14px; } .small { font-size: 12px; } .empty { color: var(--muted); font-style: italic; }
@@ -175,8 +176,9 @@ body.reduced #slam.on .slam-card { animation: none; }
 .row input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--gold); }
 .row input[type=range] { width: 150px; accent-color: var(--gold); }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
-.seg button { background: #2c231a; border: 0; padding: 7px 14px; font-size: 14px; color: var(--ink2); }
+.seg button { background: #2c231a; border: 0; padding: 7px 14px; font-size: 14px; color: var(--ink2); min-height: 44px; }
 .seg button.on { background: var(--gold); color: #1d1712; font-weight: 700; }
+label.sub[for="nameIn"] { display: block; margin: 14px 0; }
 #nameIn { width: 100%; font-size: 20px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #120e0b; color: var(--ink); font-family: var(--serif); -webkit-user-select: text; user-select: text; }
 
 /* puzzles */
@@ -340,7 +342,7 @@ body:not(.reduced) .tlantern { animation: sway 4s ease-in-out infinite; transfor
 .achint { color: var(--ink2); border-left: 2px solid var(--teal); padding-left: 8px; }
 .acsents { clear: both; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; }
 .acsent { display: block; width: 100%; text-align: left; font-family: var(--serif); font-size: calc(var(--fs) * .95); line-height: 1.4; color: #2a2018; background: #f3ead2; border: 2px solid #c9b78f; border-radius: 8px; padding: 8px 10px; margin: 0; min-height: 44px; }
-.acsent .acrole { display: block; font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #7a6a4a; margin-bottom: 2px; min-height: 1em; }
+.acsent .acrole { display: block; font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #6b5c3e; margin-bottom: 2px; min-height: 1em; }
 .acsent.r-premise { border-color: #5a9ab0; background: #e4eff2; } .acsent.r-premise .acrole { color: #2f6d82; }
 .acsent.r-conclusion { border-color: #c8963e; background: #f8e7bf; } .acsent.r-conclusion .acrole { color: #8a5d14; }
 .acsent.r-neither { border-color: #a7a096; background: #ece8e1; } .acsent.r-neither .acrole { color: #5d574f; }
@@ -7125,6 +7127,7 @@ function updateHud() {
   { const tr = document.querySelector('#hud .trust'); if (tr) tr.hidden = !!S.academy; const mb = $('#mapBtn'); if (mb) mb.hidden = !S.academy; $('#journalBtn').textContent = S.academy ? 'Album' : 'Journal'; }
   const ph = dayPhase();
   $('#place').textContent = S.hearing ? (MIS() >= 2 ? MOD().court.label : 'The hearing, at dusk') : MAPS[S.map].name + (daylit() ? ' \u00b7 ' + PHASES[ph] : '');
+  cv.setAttribute('aria-label', $('#place').textContent);
   const pu = $('#purse'); if (pu) { pu.hidden = !(MIS() >= 2 && MOD().purse); pu.textContent = (S.purse || 0) + (S.purse === 1 ? ' crown' : ' crowns'); }
   $('#journalBtn').classList.toggle('badge', !!S.reflNew);
   if (lastPhase == null || S.hearing || S.done) lastPhase = ph;
@@ -7435,14 +7438,44 @@ function checkTriggers() {
 
 /* ---------------- modals ---------------- */
 function modalOpen() { return $('#modal').classList.contains('open'); }
+/* v0.8.8: screen readers (VoiceOver on iPhone included) are moved into every panel, kept there, and returned where they were */
+let modalLastFocus = null;
+function modalHideBackground(on) {
+  document.querySelectorAll('#app > *').forEach((el) => {
+    if (el.id === 'modal' || el.id === 'sr' || el.id === 'toast') return;
+    if (on) { if (!el.hasAttribute('aria-hidden')) { el.setAttribute('aria-hidden', 'true'); el.dataset.mh = '1'; } }
+    else if (el.dataset.mh) { el.removeAttribute('aria-hidden'); delete el.dataset.mh; }
+  });
+}
 function openModal(html, cls) {
   stopMove();
-  const m = $('#modal'); m.className = 'open ' + (cls || '');
+  const m = $('#modal');
+  if (!m.classList.contains('open')) { modalLastFocus = document.activeElement; modalHideBackground(true); }
+  m.className = 'open ' + (cls || '');
   $('#modalBody').innerHTML = html; m.scrollTop = 0; $('#modalBody').scrollTop = 0;
   const h2 = $('#modalBody h2'); m.setAttribute('aria-label', h2 ? h2.textContent : 'Panel');
-  const c = $('#modalClose'); if (!isTouch) c.focus({ preventScroll: true });
+  const target = h2 || $('#modalClose'); if (h2) h2.setAttribute('tabindex', '-1');
+  try { target.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
 }
-function closeModal() { $('#modal').className = ''; $('#modalBody').innerHTML = ''; if (modalOnClose) { const c = modalOnClose; modalOnClose = null; c(); } checkTriggers(); }
+function closeModal() {
+  $('#modal').className = ''; $('#modalBody').innerHTML = ''; if (modalOnClose) { const c = modalOnClose; modalOnClose = null; c(); }
+  if (!modalOpen()) {
+    modalHideBackground(false);
+    const back = modalLastFocus; modalLastFocus = null;
+    if (back && back !== document.body && document.contains(back) && back.getClientRects().length) { try { back.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  }
+  checkTriggers();
+}
+/* Tab and Shift+Tab wrap inside an open panel */
+function modalTrapTab(e) {
+  if (e.key !== 'Tab' || !modalOpen()) return;
+  const all = Array.prototype.filter.call($('#modal').querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+    (el) => !el.disabled && el.getClientRects().length);
+  if (!all.length) return;
+  const first = all[0], last = all[all.length - 1], at = document.activeElement;
+  if (e.shiftKey && (at === first || !$('#modal').contains(at))) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (at === last || !$('#modal').contains(at))) { e.preventDefault(); first.focus(); }
+}
 let modalOnClose = null;
 
 /* journal */
@@ -8610,7 +8643,7 @@ function newGame(fromEnding = false) {
   catch (error) { toast('Could not read your saved campaign. Check browser storage and try again.', 'bad'); return; }
   if (fromEnding && (OWN.s !== S || OWN.key !== GKEY || OWN.raw !== previous[0])) { toast(SAVE_CONFLICT, 'bad'); return; }
   const replacing = previous.some(raw => raw !== null);
-  const h = '<h2>A new student</h2><p class="sub">What is your name?</p><input id="nameIn" maxlength="16" value="Ari" autocomplete="off">' +
+  const h = '<h2>A new student</h2><label for="nameIn" class="sub">Choose a name for your student (any name you like)</label><input id="nameIn" maxlength="16" value="Ari" autocomplete="off">' +
     (replacing ? '<p class="sub small">Starting over replaces your campaign and mission starting points and ends any saved replay. To keep them, download your backup in Settings first.</p>' : '') +
     '<p id="newGameError" role="alert" hidden></p><div class="row btns"><button class="btn primary" id="nameGo">' +
     (replacing ? 'Start new campaign' : 'Begin') + '</button><button class="btn" id="nameCancel">Cancel</button></div>';
@@ -8959,7 +8992,7 @@ function startAcademy() {
   const ex = loadAcademy();
   if (ex) { enterAcademy(ex); return; }
   const sv = loadSave(), nm0 = sv && sv.name ? sv.name : 'Ari';
-  const h = '<h2>Lantern Academy</h2><p class="sub">What is your name?</p><input id="nameIn" maxlength="16" value="' + esc(nm0) + '" autocomplete="off"><div class="row btns"><button class="btn primary" id="nameGo">Enter the Academy</button></div>' +
+  const h = '<h2>Lantern Academy</h2><label for="nameIn" class="sub">Choose a name for your student (any name you like)</label><input id="nameIn" maxlength="16" value="' + esc(nm0) + '" autocomplete="off"><div class="row btns"><button class="btn primary" id="nameGo">Enter the Academy</button></div>' +
     '<p class="sub small">The Academy keeps its own progress. Your story campaign is not changed.</p>';
   openModal(h, 'name');
   const inp = $('#nameIn'); setTimeout(() => { inp.focus(); inp.select(); }, 50);
@@ -9766,6 +9799,7 @@ function thDrawProp(g, kind, cx, fy, k, s, t, red) {
 function wire() {
   window.addEventListener('keydown', (e) => {
     ac();
+    modalTrapTab(e);
     if (e.key === 'Escape') { if (modalOpen()) { closeModal(); e.preventDefault(); } return; }
     if (screen === 'intro' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); introNext(); return; }
     if (modalOpen()) return;
