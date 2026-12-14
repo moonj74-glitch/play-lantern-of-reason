@@ -28,7 +28,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 body.inworld #hud { display: flex; }
 .hl { background: rgba(20,16,13,.78); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; pointer-events: auto; }
 #place { font-family: var(--serif); font-size: 15px; color: var(--gold); }
-.trust { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.trust { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-top: 2px; }
 #trustLamps { display: flex; gap: 3px; }
 #trustLamps i { width: 7px; height: 9px; border-radius: 2px; background: #3a3026; display: block; }
 #trustLamps i.on { background: var(--gold); box-shadow: 0 0 5px rgba(255,200,100,.6); }
@@ -291,7 +291,7 @@ body:not(.reduced) .tlantern { animation: sway 4s ease-in-out infinite; transfor
 .tok:focus-visible { outline: 2px solid #b4262a; outline-offset: 1px; }
 @media (max-width: 380px) { .llab { width: 84px; } }
 
-#purse { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: rgba(224,180,90,.16); color: var(--gold); font-size: 11px; }
+#purse { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: rgba(224,180,90,.16); color: var(--gold); font-size: 12px; }
 .premises .gap { border-top: 1px dashed rgba(90,70,40,.4); padding-top: 6px; }
 .premises .concl { border-top: 2px solid rgba(90,70,40,.5); padding-top: 6px; }
 .pmsg.good { background: rgba(127,207,143,.1); border: 1px solid rgba(127,207,143,.5); }
@@ -8643,7 +8643,8 @@ function showTitle() {
   $('#continueBtn').hidden = !sv;
   $('#continueBtn').innerHTML = sv ? esc(sv.done ? 'See your ending' : 'Continue as ' + sv.name) + '<small>' + esc(misLabel(sv.mission || 1)) + '</small>' : 'Continue';
   $('#replayBtn').hidden = !(rp || replayList(sv).length);
-  { const ab = $('#academyBtn'), as = loadAcademy(); if (ab) ab.innerHTML = as ? 'Return to the Academy<small>' + esc(as.name) + ' \u00b7 ' + as.ac.cardOrder.length + ' of ' + ACADEMY.CARDS.length + ' cards</small>' : 'Enter Lantern Academy<small>Explore, puzzle and collect</small>'; }
+  { const ab = $('#academyBtn'), as = loadAcademy(); if (ab) ab.innerHTML = as ? 'Return to the Academy<small>' + esc(as.name) + ' \u00b7 ' + as.ac.cardOrder.length + ' of ' + ACADEMY.CARDS.length + ' cards</small>' : 'Enter Lantern Academy<small>' + (sv ? 'Explore, puzzle and collect' : 'Start here: learn the tools first') + '</small>'; }
+  $('#newBtn').innerHTML = sv ? 'New game' : 'New game<small>Jump into the story</small>';   // v0.8.10: first-visit hints
   const un = $('#saveNote'); if (un) { un.hidden = restoreBlocked || !savedButUnusable(); un.textContent = 'A saved game was found on this device but couldn\u2019t be read. If you downloaded a save backup, restore it in Settings; starting a new game will replace the unreadable save.'; }
   recoveryDiscardButton();
   backupReminder(sv || as0());
