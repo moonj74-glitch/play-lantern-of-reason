@@ -6340,9 +6340,13 @@ function watchReducedMotion() {
   let was = reducedPref;
   const follow = () => {
     const now = !!mq.matches; if (now === was) return;
-    const mc = lsGet(MCKEY) || {}; let changed = false;
-    ['reduced', 'instant'].forEach((k) => { if (!mc[k] && SET[k] === was) { SET[k] = now; changed = true; } });
+    const mc = lsGet(MCKEY) || {}; let changed = false, marked = false;
+    ['reduced', 'instant'].forEach((k) => {
+      if (mc[k]) return;
+      if (SET[k] === was) { SET[k] = now; changed = true; } else { mc[k] = true; marked = true; }   // differed: the player's choice, kept from now on
+    });
     was = now;
+    if (marked) lsSet(MCKEY, mc);
     if (!changed) return;
     applySettings();
     const r = document.getElementById('setReduced'), i = document.getElementById('setInstant');
