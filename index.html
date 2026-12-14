@@ -6304,7 +6304,7 @@ const T = 32;
 const VERSION = '0.8.9';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function hash(x, y, s = 0) { let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
 
 /* ---------------- storage ---------------- */
@@ -7283,15 +7283,19 @@ function finishTyping() { if (D && D.typing) { clearInterval(typeTimer); D.typin
 /* v0.8.9: a lantern word is marked only as a whole word or phrase, never inside a longer word ("safe" in "unsafe").
    No lookbehind: Safari before 16.4 can't parse it. The character before the word is captured and put back. */
 const LW_EDGE = 'A-Za-z0-9\u00C0-\u024F';
+/* v0.8.10: words are marked on the raw text with two control characters, then the text is escaped and the marks put in,
+   so a word can never match inside an escaped character or inside a mark tag. */
 function renderText(text) {
-  let h = esc(text);
+  let raw = String(text);
   if (D && D.lantern && D.node.lantern) {
+    raw = raw.replace(/[\u0001\u0002]/g, '');
     for (const w of D.node.lantern.words) {
       const re = new RegExp('(^|[^' + LW_EDGE + '])(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![' + LW_EDGE + '])', 'gi');
-      h = h.replace(re, '$1<mark class="lw">$2</mark>');
+      raw = raw.replace(re, '$1\u0001$2\u0002');
     }
+    return esc(raw).replace(/\u0001/g, '<mark class="lw">').replace(/\u0002/g, '</mark>');
   }
-  return h;
+  return esc(raw);
 }
 function afterTyped() {
   const n = D.node;
