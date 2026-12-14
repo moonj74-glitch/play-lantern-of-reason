@@ -6329,6 +6329,28 @@ function lsDel(k) { if (restoreBlocked) return false; try { localStorage.removeI
 let reducedPref = false;
 try { reducedPref = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* ignore */ }
 const SET = Object.assign({ text: 'm', instant: reducedPref, reduced: reducedPref, left: false, sound: 0.5, music: 0.5 }, lsGet(SKEY) || {});
+/* v0.8.10: when the system's reduced-motion setting changes while the game is open, Reduced motion and Instant text follow
+   it, unless the player set that box in Settings. Those choices are kept in their own key, so the settings record and save
+   backups keep their exact shape. A box that already differs from the old system setting counts as the player's choice. */
+const MCKEY = 'lantern.motionchoice.v1';
+function markMotionChoice(k) { const mc = lsGet(MCKEY) || {}; mc[k] = true; lsSet(MCKEY, mc); }
+function watchReducedMotion() {
+  let mq = null; try { mq = matchMedia('(prefers-reduced-motion: reduce)'); } catch (e) { return; }
+  if (!mq) return;
+  let was = reducedPref;
+  const follow = () => {
+    const now = !!mq.matches; if (now === was) return;
+    const mc = lsGet(MCKEY) || {}; let changed = false;
+    ['reduced', 'instant'].forEach((k) => { if (!mc[k] && SET[k] === was) { SET[k] = now; changed = true; } });
+    was = now;
+    if (!changed) return;
+    applySettings();
+    const r = document.getElementById('setReduced'), i = document.getElementById('setInstant');
+    if (r) r.checked = !!SET.reduced; if (i) i.checked = !!SET.instant;
+  };
+  try { if (mq.addEventListener) mq.addEventListener('change', follow); else if (mq.addListener) mq.addListener(follow); } catch (e) { /* ignore */ }
+}
+watchReducedMotion();
 function applySettings() {
   document.documentElement.dataset.text = SET.text;
   document.body.classList.toggle('left', !!SET.left);
@@ -7195,7 +7217,7 @@ function fillName(t) { return String(t).replace(/\{name\}/g, () => S.name); }
 function startDialog(id, onEnd) {
   if (!NODES[id]) { console.warn('missing node', id); return; }
   if (id === 'oren.hint' && S && S.tm) S.tm.hints++;
-  stopMove();
+  stopMove(); nearSaid = null;   // v0.8.10: say what is in reach again after the conversation
   D = { onEnd: onEnd || null };
   document.body.classList.add('talking');
   $('#dlg').classList.add('open');
@@ -7460,12 +7482,22 @@ function openModal(html, cls) {
   if (!m.classList.contains('open')) { modalLastFocus = document.activeElement; modalHideBackground(true); }
   m.className = 'open ' + (cls || '');
   $('#modalBody').innerHTML = html; m.scrollTop = 0; $('#modalBody').scrollTop = 0;
-  const h2 = $('#modalBody h2'); m.setAttribute('aria-label', h2 ? h2.textContent : 'Panel');
+  modalNameAndFocus();
+}
+function modalNameAndFocus() {
+  const m = $('#modal'), h2 = $('#modalBody h2'); m.setAttribute('aria-label', h2 ? h2.textContent : 'Panel');
   const target = h2 || $('#modalClose'); if (h2) h2.setAttribute('tabindex', '-1');
   try { target.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
 }
+/* v0.8.10: swap an open panel's contents in place (a lock or door solved). The dialog's name follows the new heading,
+   and focus moves to it, because the button that was pressed is gone. */
+function modalSwap(html) {
+  $('#modalBody').innerHTML = html; $('#modal').scrollTop = 0; $('#modalBody').scrollTop = 0;
+  modalNameAndFocus();
+}
 function closeModal() {
   $('#modal').className = ''; $('#modalBody').innerHTML = ''; if (modalOnClose) { const c = modalOnClose; modalOnClose = null; c(); }
+  nearSaid = null;   // v0.8.10: say what is in reach again after a panel
   if (!modalOpen()) {
     modalHideBackground(false);
     const back = modalLastFocus; modalLastFocus = null;
@@ -7598,8 +7630,8 @@ function openSettings() {
     '<button id="downloadBackup" class="btn">Download save backup</button><label class="row"><span>Restore a downloaded backup</span><input id="backupFile" type="file" accept=".json,application/json"></label>';
   openModal(h, 'settings');
   document.querySelectorAll('#modalBody .seg button').forEach((b) => b.onclick = () => { SET.text = b.dataset.t; applySettings(); openSettings(); });
-  $('#setInstant').onchange = (e) => { SET.instant = e.target.checked; applySettings(); };
-  $('#setReduced').onchange = (e) => { SET.reduced = e.target.checked; applySettings(); };
+  $('#setInstant').onchange = (e) => { SET.instant = e.target.checked; markMotionChoice('instant'); applySettings(); };
+  $('#setReduced').onchange = (e) => { SET.reduced = e.target.checked; markMotionChoice('reduced'); applySettings(); };
   $('#setLeft').onchange = (e) => { SET.left = e.target.checked; applySettings(); };
   $('#setSound').oninput = (e) => { SET.sound = +e.target.value; applySettings(); };
   $('#setMusic').oninput = (e) => { SET.music = +e.target.value; applySettings(); ac(); musicTick(); };
@@ -7633,7 +7665,7 @@ function openValves() {
       SFX.door(); G.set('stationOpen');
       G.note('onlyif', 'The waterworks lock: "West only if North" meant West could never be open without North. North and West open, East shut.');
       modalOnClose = () => { G.enterStation(); };
-      $('#modalBody').innerHTML = '<h2>The lock turns</h2><p>North and West open, East shut. Every rule holds. Somewhere inside, a bolt slides back.</p><p class="sub">"West only if North" runs one way: West needs North. North doesn’t need West.</p><button class="btn primary" id="goIn">Go inside</button>';
+      modalSwap('<h2>The lock turns</h2><p>North and West open, East shut. Every rule holds. Somewhere inside, a bolt slides back.</p><p class="sub">"West only if North" runs one way: West needs North. North doesn’t need West.</p><button class="btn primary" id="goIn">Go inside</button>');
       $('#goIn').onclick = closeModal;
     };
   };
@@ -7728,7 +7760,7 @@ function openSyllogism() {
       if (!o.ok) { SFX.wrong(); render(o.why, 'bad'); return; }
       SFX.door(); G.set('doorOpen'); G.note('syllogism', 'The burned archive door: some people in the Archive held keys, all keyholders were masters, so some people in the Archive were masters. Nothing more follows.');
       modalOnClose = () => startDialog('door.solved');
-      $('#modalBody').innerHTML = '<h2>The door gives way</h2><p>' + esc(o.why) + '</p><button class="btn primary" id="goIn">Look inside</button>';
+      modalSwap('<h2>The door gives way</h2><p>' + esc(o.why) + '</p><button class="btn primary" id="goIn">Look inside</button>');
       $('#goIn').onclick = closeModal;
     });
   };
@@ -7858,7 +7890,7 @@ function nearestTarget() {
 function targetLabel(tg) { return (tg.kind === 'npc' || tg.oren ? 'Talk: ' : tg.enter ? 'Enter: ' : 'Look: ') + tg.name; }
 /* v0.8.9: when the player stops walking, screen readers hear what is in reach (the words of the on-screen prompt), once per thing */
 let wasMoving = false, nearSaid = null;
-function sayNear() { const tg = nearestTarget(); const id = tg ? tg.id : null; if (id && id !== nearSaid) announce(targetLabel(tg) + '.'); nearSaid = id; }
+function sayNear() { const tg = nearestTarget(); const id = tg ? S.map + ':' + tg.id : null; if (id && id !== nearSaid) announce(targetLabel(tg) + '.'); nearSaid = id; }
 /* v0.8.9: who and what can be reached on this map, nearest first, for screen-reader and keyboard players. It lists only what
    the map already shows: nothing the lantern hasn't found. Choosing one walks there, as tapping it on the map does. */
 function hereList() {
